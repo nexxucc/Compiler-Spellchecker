@@ -1,0 +1,194 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Spell Check Compiler</title>
+  <link rel="stylesheet" href="styles.css">
+</head>
+<body>
+
+  <div class="loading-overlay" id="loadingOverlay">
+    <div class="loading-spinner"></div>
+    <div class="loading-text">Compiling...</div>
+    <div class="loading-phase" id="loadingPhase"></div>
+  </div>
+
+  <div class="app-container">
+
+    <header class="app-header">
+      <h1 class="app-title">Spell Check Compiler</h1>
+    </header>
+
+    <!-- Pipeline -->
+    <div class="pipeline-viz" id="pipelineViz">
+      <div class="pipeline-stage" id="stage-input" data-stage="0">
+        <div class="stage-label">Input</div>
+        <div class="stage-time" id="stage-input-time"></div>
+      </div>
+      <div class="pipeline-arrow" id="arrow-1">&rarr;</div>
+      <div class="pipeline-stage" id="stage-lexer" data-stage="1">
+        <div class="stage-label">Lexer</div>
+        <div class="stage-time" id="stage-lexer-time"></div>
+      </div>
+      <div class="pipeline-arrow" id="arrow-2">&rarr;</div>
+      <div class="pipeline-stage" id="stage-spell" data-stage="2">
+        <div class="stage-label">Spelling</div>
+        <div class="stage-time" id="stage-spell-time"></div>
+      </div>
+      <div class="pipeline-arrow" id="arrow-3">&rarr;</div>
+      <div class="pipeline-stage" id="stage-grammar" data-stage="3">
+        <div class="stage-label">Grammar</div>
+        <div class="stage-time" id="stage-grammar-time"></div>
+      </div>
+      <div class="pipeline-arrow" id="arrow-4">&rarr;</div>
+      <div class="pipeline-stage" id="stage-output" data-stage="4">
+        <div class="stage-label">Output</div>
+        <div class="stage-time" id="stage-output-time"></div>
+      </div>
+    </div>
+
+    <!-- Main -->
+    <div class="main-layout">
+
+      <!-- Input -->
+      <div class="glass-card input-panel">
+        <div class="card-header">
+          <div class="card-header-left">
+            <div class="card-title">Input</div>
+          </div>
+          <span class="card-badge" id="inputBadge">Ready</span>
+        </div>
+        <div class="card-body" style="flex:1; display:flex; flex-direction:column;">
+          <textarea class="text-input" id="textInput" placeholder="Enter text..." spellcheck="false"></textarea>
+
+          <div class="input-footer">
+            <span class="char-count" id="charCount">0 chars</span>
+            <div class="btn-group">
+              <button class="btn btn-secondary" id="clearBtn">Clear</button>
+              <button class="btn btn-primary" id="compileBtn">Compile</button>
+            </div>
+          </div>
+
+          <div class="upload-zone" id="uploadZone">
+            <input type="file" class="upload-input" id="fileInput" accept=".txt,.text,.md,.csv">
+            <div class="upload-text">Upload file</div>
+            <div class="upload-hint">.txt, .md, .csv</div>
+          </div>
+
+          <div class="sample-buttons">
+            <button class="sample-btn" data-sample="spelling">Spelling</button>
+            <button class="sample-btn" data-sample="grammar">Grammar</button>
+            <button class="sample-btn" data-sample="mixed">Mixed</button>
+            <button class="sample-btn" data-sample="clean">Clean</button>
+          </div>
+        </div>
+      </div>
+
+      <!-- Output -->
+      <div class="glass-card output-panel">
+        <div class="card-header">
+          <div class="card-header-left">
+            <div class="card-title">Output</div>
+          </div>
+          <span class="card-badge" id="outputBadge"></span>
+        </div>
+        <div class="card-body" style="flex:1;">
+          <div class="tab-bar">
+            <button class="tab active" data-tab="annotated">Marked</button>
+            <button class="tab" data-tab="corrected">Corrected</button>
+            <button class="tab" data-tab="diff">Changes</button>
+          </div>
+
+          <div class="tab-content active" id="tab-annotated">
+            <div class="output-placeholder" id="outputPlaceholder">
+              <div class="output-placeholder-text"></div>
+            </div>
+            <div class="output-content" id="annotatedOutput" style="display:none;"></div>
+          </div>
+
+          <div class="tab-content" id="tab-corrected">
+            <div class="empty-state" id="correctedPlaceholder">
+              <div class="empty-state-text"></div>
+            </div>
+            <div id="correctedContent" style="display:none;">
+              <div class="corrected-text" id="correctedOutput"></div>
+              <button class="btn btn-secondary copy-btn" id="copyBtn">Copy</button>
+            </div>
+          </div>
+
+          <div class="tab-content" id="tab-diff">
+            <div class="empty-state" id="diffPlaceholder">
+              <div class="empty-state-text"></div>
+            </div>
+            <div class="output-content" id="diffOutput" style="display:none;"></div>
+          </div>
+        </div>
+      </div>
+    </div>
+
+    <!-- Results -->
+    <div class="results-section" id="resultsSection" style="display:none;">
+
+      <div class="glass-card" style="margin-bottom: 16px;">
+        <div class="card-header">
+          <div class="card-header-left">
+            <div class="card-title">Statistics</div>
+          </div>
+          <span class="card-badge" id="timeBadge"></span>
+        </div>
+        <div class="card-body">
+          <div class="stats-grid" id="statsGrid"></div>
+          <div class="score-container" id="scoreContainer"></div>
+        </div>
+      </div>
+
+      <div class="main-layout">
+        <div class="glass-card">
+          <div class="card-header">
+            <div class="card-header-left">
+              <div class="card-title">Issues</div>
+            </div>
+            <span class="card-badge" id="errorCountBadge">0</span>
+          </div>
+          <div class="card-body" style="padding: 0;">
+            <div class="error-list" id="errorList">
+              <div class="empty-state">
+                <div class="empty-state-text">No issues</div>
+              </div>
+            </div>
+          </div>
+        </div>
+
+        <div class="glass-card">
+          <div class="card-header">
+            <div class="card-header-left">
+              <div class="card-title">Tokens</div>
+            </div>
+            <span class="card-badge" id="tokenCountBadge">0</span>
+          </div>
+          <div class="card-body" style="padding: 0;">
+            <div class="token-table-container" id="tokenTableContainer">
+              <table class="token-table">
+                <thead>
+                  <tr>
+                    <th>#</th>
+                    <th>Type</th>
+                    <th>Value</th>
+                    <th>Pos</th>
+                  </tr>
+                </thead>
+                <tbody id="tokenTableBody"></tbody>
+              </table>
+            </div>
+          </div>
+        </div>
+      </div>
+    </div>
+
+    <footer class="app-footer">Spell Check Compiler</footer>
+  </div>
+
+  <script src="app.js"></script>
+</body>
+</html>
