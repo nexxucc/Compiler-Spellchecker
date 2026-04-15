@@ -96,6 +96,20 @@ class SpellChecker {
   }
 
   /**
+   * Check if a word looks like code, markdown syntax, or a URL fragment.
+   */
+  isCodeOrMarkdown(word) {
+    if (word.length > 20) return true;
+    if (/[_{}\[\]()\\\/=<>@#]/.test(word)) return true;
+    if (/^https?$/i.test(word)) return true;
+    if (/^www$/i.test(word)) return true;
+    if (/^[A-Z]{2,}$/.test(word)) return true; // ALL CAPS acronyms
+    if (/\d/.test(word)) return true; // contains digits
+    if (/^[a-z]+[A-Z]/.test(word)) return true; // camelCase
+    return false;
+  }
+
+  /**
    * Find spelling suggestions for a misspelled word.
    * Uses length filtering + Levenshtein distance.
    */
@@ -113,19 +127,26 @@ class SpellChecker {
       }
     }
 
-    // Second pass: broader dictionary search with length filter
+    // If we already have good matches from common words, skip full scan
+    if (candidates.some(c => c.distance === 1)) {
+      candidates.sort((a, b) => a.distance - b.distance);
+      return candidates.slice(0, maxSuggestions).map(c => c.word);
+    }
+
+    // Second pass: limited dictionary scan
+    let checked = 0;
     for (const dictWord of this.dictionary) {
+      if (checked > 5000) break;
       if (Math.abs(dictWord.length - len) > maxDistance) continue;
-      if (this.commonWords.has(dictWord)) continue; // already checked
+      if (this.commonWords.has(dictWord)) continue;
+      checked++;
       const dist = this.levenshteinDistance(lower, dictWord);
       if (dist > 0 && dist <= maxDistance) {
         candidates.push({ word: dictWord, distance: dist, common: false });
       }
-      // Performance: stop after checking enough candidates
-      if (candidates.length > 200) break;
+      if (candidates.length >= 20) break;
     }
 
-    // Sort: distance first, then prefer common words, then alphabetical
     candidates.sort((a, b) => {
       if (a.distance !== b.distance) return a.distance - b.distance;
       if (a.common !== b.common) return a.common ? -1 : 1;
@@ -142,25 +163,27 @@ class SpellChecker {
   analyze(tokens) {
     const errors = [];
     const wordTokens = [];
+    const MAX_ERRORS = 100;
 
     for (const token of tokens) {
       if (token.type === TokenType.WORD) {
         const word = token.value;
 
-        // Skip single letters (a, I, etc.) and very short words
-        if (word.length === 1 && /[aAiI]/.test(word)) {
+        // Skip single letters
+        if (word.length <= 1) {
           wordTokens.push({ ...token, valid: true });
           continue;
         }
 
-        // Skip single letters
-        if (word.length === 1) {
+        // Skip code/markdown/URL fragments
+        if (this.isCodeOrMarkdown(word)) {
           wordTokens.push({ ...token, valid: true });
           continue;
         }
 
         if (!this.isValidWord(word)) {
-          const suggestions = this.getSuggestions(word);
+          // Cap errors to prevent hanging on large files
+          const suggestions = errors.length < MAX_ERRORS ? this.getSuggestions(word) : [];
           errors.push({
             type: 'SPELLING_ERROR',
             severity: 'error',
@@ -173,6 +196,7 @@ class SpellChecker {
             position: token.position
           });
           wordTokens.push({ ...token, valid: false, suggestions });
+          if (errors.length >= MAX_ERRORS) break;
         } else {
           wordTokens.push({ ...token, valid: true });
         }
